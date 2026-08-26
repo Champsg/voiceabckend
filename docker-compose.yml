@@ -1,0 +1,20 @@
+services:
+  tts-reader:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      AUTH_ENABLED: "true"
+      API_KEYS: "${API_KEYS:?set API_KEYS in .env}"
+      BASE_URL: "${BASE_URL:-http://localhost:8000}"
+      KOKORO_DEVICE: "${KOKORO_DEVICE:-cpu}"
+      KOKORO_VOICE: "${KOKORO_VOICE:-af_bella}"
+      PREFETCH_CHUNKS: "4"
+    volumes:
+      - tts_audio:/app/data/audio
+      - kokoro_cache:/root/.cache/huggingface
+    restart: unless-stopped
+
+volumes:
+  tts_audio:
+  kokoro_cache:

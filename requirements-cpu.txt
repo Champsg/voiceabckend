@@ -1,0 +1,5 @@
+# Install this BEFORE requirements.txt on machines without a GPU to get the
+# CPU-only torch wheel (much smaller download):
+#   pip install -r requirements-cpu.txt && pip install -r requirements.txt
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch>=2.3
