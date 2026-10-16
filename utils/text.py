@@ -9,14 +9,15 @@ import re
 # global word indexes stay in sync between the two.
 WORD_RE = re.compile(r"[A-Za-z0-9']+", re.UNICODE)
 
-# Rough detection of non-English scripts. A small amount of punctuation or
-# stray non-Latin characters is tolerated.
+# Rough detection of non-English scripts. Excludes fullwidth ASCII / punctuation forms
+# (\uFF00-\uFF5E, etc.) so fullwidth commas, quotes, brackets, and symbols are not
+# flagged as non-English scripts.
 _NON_LATIN_RE = re.compile(
     r"[\u0400-\u04FF\u0530-\u058F\u0590-\u05FF\u0600-\u06FF"
     r"\u0900-\u097F\u0A00-\u0A7F\u0B00-\u0B7F\u0C00-\u0C7F\u0D00-\u0D7F"
     r"\u0E00-\u0E7F\u0E80-\u0EFF\u10A0-\u10FF\u1100-\u11FF"
     r"\u3040-\u30FF\u3400-\u4DBF\u4E00-\u9FFF\uAC00-\uD7AF"
-    r"\uF900-\uFAFF\uFF00-\uFFEF]"
+    r"\uF900-\uFAFF\uFF65-\uFF9F\uFFA0-\uFFBE]"
 )
 
 
@@ -26,8 +27,21 @@ def validate_english(text: str, strict: bool = True) -> str | None:
         return "Text must not be empty."
     if strict:
         sample = text[:20_000]
+        latin_chars = len(re.findall(r"[A-Za-z]", sample))
         non_latin = _NON_LATIN_RE.findall(sample)
-        if non_latin:
+        non_latin_chars = len(non_latin)
+
+        # If there are no Latin characters and there are non-Latin characters, reject:
+        if non_latin_chars > 0 and latin_chars == 0:
+            return (
+                "This application supports English text only. "
+                "Please paste English text and try again."
+            )
+
+        # Tolerates stray non-Latin characters (e.g. author notes, translated web novel names),
+        # but rejects if a significant portion (> 20% of letters) is non-Latin script.
+        total_letters = latin_chars + non_latin_chars
+        if total_letters > 0 and (non_latin_chars / total_letters) > 0.20:
             return (
                 "This application supports English text only. "
                 "Please paste English text and try again."

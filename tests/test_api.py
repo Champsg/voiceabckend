@@ -171,3 +171,19 @@ def test_auth_required():
             headers={"Authorization": "Bearer secret-key"},
         )
         assert allowed.status_code == 201
+
+
+def test_english_with_fullwidth_and_stray_chars_accepted():
+    client = _make_app(kokoro_preload=False, strict_english=True)
+    webnovel_text = (
+        "Lin Sang took a deep look at the girl across from her， wondering who she was！ "
+        "She wasn't very old， probably around eighteen or nineteen， tall and thin. "
+        "Realizing that Lin Sang (林桑) was staring at her, the girl smiled."
+    )
+    with client:
+        response = client.post("/session", json={"text": webnovel_text})
+        assert response.status_code == 201
+        payload = response.json()
+        assert payload["sessionId"]
+        assert payload["totalWords"] >= 20
+

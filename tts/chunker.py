@@ -16,8 +16,8 @@ from dataclasses import dataclass
 from utils.text import WORD_RE, count_words, word_spans
 
 
-_SENTENCE_END_RE = re.compile(r"""[.!?…]+["'\u201d\u2019)]*""")
-_CLAUSE_SPLIT_RE = re.compile(r"[,;:]\s+")
+_SENTENCE_END_RE = re.compile(r"""[.!?…\u3002\uff01\uff1f]+["'\u201d\u2019)]*""")
+_CLAUSE_SPLIT_RE = re.compile(r"[,;:\uff0c\uff1b\uff1a]\s*")
 _PARAGRAPH_BREAK_RE = re.compile(r"\r?\n\s*\r?\n")
 _WHITESPACE_RE = re.compile(r"\s+")
 
@@ -57,9 +57,11 @@ def _split_sentences(text: str) -> list[tuple[int, int]]:
     cursor = 0
     for match in _SENTENCE_END_RE.finditer(text):
         end = match.end()
-        # Require a whitespace (or EOF) after sentence-final punctuation so
+        # Require a whitespace (or EOF) after Latin sentence-final punctuation so
         # abbreviations such as "Dr." or "e.g." are not treated as boundaries.
-        if end < len(text) and not text[end].isspace():
+        # Asian fullwidth punctuation (。！？) inherently marks sentence ends without spaces.
+        has_asian_end = any(ch in match.group(0) for ch in ("\u3002", "\uff01", "\uff1f"))
+        if not has_asian_end and end < len(text) and not text[end].isspace():
             continue
         sentences.append((cursor, end))
         cursor = end
