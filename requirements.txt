@@ -10,7 +10,7 @@ python-dotenv>=1.0
 slowapi>=0.1.9
 
 # TTS engine
-torch>=2.3
+torch>=2.3,<2.16
 kokoro>=0.9.4
 misaki[en]>=0.7.6
 numpy>=1.26
