@@ -187,3 +187,29 @@ def test_english_with_fullwidth_and_stray_chars_accepted():
         assert payload["sessionId"]
         assert payload["totalWords"] >= 20
 
+
+def test_server_restart_clears_sessions_and_respects_auth():
+    client = _make_app(
+        kokoro_preload=False,
+        auth_enabled=True,
+        api_keys=("secret-key",),
+    )
+    headers = {"Authorization": "Bearer secret-key"}
+    with client:
+        assert client.post("/server/restart").status_code == 401
+        created = client.post(
+            "/session",
+            json={"text": SAMPLE_TEXT},
+            headers=headers,
+        )
+        assert created.status_code == 201
+        assert client.get("/health").json()["activeSessions"] == 1
+
+        restarted = client.post("/server/restart", headers=headers)
+        assert restarted.status_code == 200
+        body = restarted.json()
+        assert body["restarted"] is True
+        assert body["mode"] == "soft"
+        assert body["clearedSessions"] == 1
+        assert client.get("/health").json()["activeSessions"] == 0
+

@@ -14,7 +14,15 @@ if not exist ".venv\Scripts\python.exe" (
     exit /b 1
 )
 
-:: Run the FastAPI Uvicorn server
+set "ALLOW_PROCESS_RESTART=1"
+
+:loop
 ".venv\Scripts\python.exe" -m uvicorn app:create_app --factory --host 0.0.0.0 --port 8000
+if "%ERRORLEVEL%"=="75" (
+    echo.
+    echo Restarting Voice Backend Server...
+    echo.
+    goto loop
+)
 
 pause

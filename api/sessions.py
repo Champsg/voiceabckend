@@ -73,8 +73,8 @@ async def create_session(
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
-    page_size = 200
-    page = [c.to_summary() for c in state.chunks[:page_size]]
+    # Return all chunk summaries so clients have full metadata for the entire document
+    page = [c.to_summary() for c in state.chunks]
     return CreateSessionResponse(
         sessionId=session_id,
         voice=voice,
@@ -82,7 +82,7 @@ async def create_session(
         totalWords=total_words,
         totalChars=len(body.text),
         chunkCount=len(state.chunks),
-        nextOffset=page_size if len(state.chunks) > page_size else 0,
+        nextOffset=0,
         chunks=[ChunkSummary(**item) for item in page],
     )
 
@@ -118,7 +118,7 @@ async def list_chunks(
     session_id: str,
     request: Request,
     offset: int = Query(default=0, ge=0),
-    limit: int = Query(default=200, ge=1, le=1000),
+    limit: int = Query(default=500, ge=1, le=5000),
 ) -> ChunkListResponse:
     state = _manager(request).get_session(session_id)
     if state is None:

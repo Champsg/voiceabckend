@@ -210,7 +210,7 @@ class GenerationManager:
         state = self._sessions.get(session_id)
         if state is None:
             return
-        state.prefetch_count = max(1, min(count, 12))
+        state.prefetch_count = max(1, min(count, 50))
         state.expires_at = time.time() + self._settings.session_ttl_seconds
 
     def prune_audio(self, session_id: str, before_sequence: int) -> int:
@@ -258,6 +258,23 @@ class GenerationManager:
                 logger.info("Expiring session %s", session_id)
                 self.destroy_session(session_id)
 
+    def reset_all(self) -> int:
+        """Cancel all active sessions and clear cached audio files."""
+        cleared = 0
+        for session_id in list(self._sessions):
+            if self.destroy_session(session_id):
+                cleared += 1
+        audio_root = Path(self._settings.audio_dir)
+        if audio_root.exists():
+            import shutil
+
+            for entry in audio_root.iterdir():
+                if entry.is_dir():
+                    shutil.rmtree(entry, ignore_errors=True)
+                else:
+                    entry.unlink(missing_ok=True)
+        return cleared
+
     async def shutdown(self) -> None:
         for session_id in list(self._sessions):
             self.destroy_session(session_id)
@@ -277,15 +294,25 @@ class GenerationManager:
 
     def _next_chunk_to_generate(self, state: SessionState) -> ChunkState | None:
         window_end = state.position_sequence + state.prefetch_count
+        # Priority 1: Pending chunks in immediate lookahead window
         for chunk in state.chunks:
             if chunk.sequence < state.position_sequence:
-                if chunk.status == "pending":
-                    chunk.status = "skipped"
                 continue
             if chunk.sequence > window_end:
                 break
             if chunk.status == "pending":
                 return chunk
+
+        # Priority 2: Continue generating all remaining upcoming chunks in the document
+        for chunk in state.chunks:
+            if chunk.sequence > window_end and chunk.status == "pending":
+                return chunk
+
+        # Priority 3: Any earlier pending chunks (e.g. if user jumped backwards or skipped earlier)
+        for chunk in state.chunks:
+            if chunk.status == "pending":
+                return chunk
+
         return None
 
     async def _run_session(self, state: SessionState) -> None:

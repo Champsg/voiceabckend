@@ -37,6 +37,7 @@ def _lookup_chunk(request: Request, chunk_id: str):
 async def chunk_metadata(chunk_id: str, request: Request) -> ChunkMetadataResponse:
     chunk = _lookup_chunk(request, chunk_id)
     session_id = chunk_id.rsplit("_", 1)[0]
+    _manager(request).update_position(session_id, chunk.sequence)
     if chunk.status == "error":
         raise HTTPException(
             status_code=409,
@@ -82,6 +83,8 @@ async def chunk_metadata(chunk_id: str, request: Request) -> ChunkMetadataRespon
 )
 async def chunk_audio(chunk_id: str, request: Request) -> FileResponse:
     chunk = _lookup_chunk(request, chunk_id)
+    session_id = chunk_id.rsplit("_", 1)[0]
+    _manager(request).update_position(session_id, chunk.sequence)
     if chunk.status != "ready" or not chunk.audio_path:
         raise HTTPException(
             status_code=202,
